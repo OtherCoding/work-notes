@@ -2,7 +2,7 @@
 // 职责：把 /app/ 下的请求全部接住，从「解密后的内存文件表」里取内容返回；
 // 板书帧按视频目录懒加载（第一次用到才下载那一讲的密文并解密）。
 // 解密后的内容只放在内存里，从不写盘；写盘的只有密文缓存。
-importScripts('lib.js?v=my61rzqx-e321d29a23');
+importScripts('lib.js?v=my62ayqy-5a6c48d876');
 const LIB = self.WN;
 const SCOPE = new URL('.', self.registration.scope).pathname;   // 例如 /work-notes/
 const APP = SCOPE + 'app/';
@@ -12,7 +12,7 @@ const KF_KEEP = 6;                                              // 内存里最�
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', e => e.waitUntil((async () => { await self.clients.claim(); await pruneCipher(); })()));
 
-let KEY = null, MAN = null, seq = 0;
+let KEY = null, MAN = null, seq = 0, BRIDGE = null;   // BRIDGE：核心包里的 bridge.js，解包后留在内存里（离线时也要能给它）
 const PACKS = new Map(), LOADING = new Map(), PENDING = new Map();
 
 async function manifest() { if (!MAN) MAN = await LIB.loadManifest(); return MAN; }
@@ -72,7 +72,7 @@ async function getPack(id, clientId) {
     let files;
     try { files = await LIB.openPack(key, id, buf); }
     catch (e) { if (String(e && e.message) === 'wrong-key') { KEY = null; await LIB.idbDel('key').catch(() => {}); } throw e; }
-    if (id === 'core') await patchCore(files);
+    if (id === 'core') { await patchCore(files); BRIDGE = files.get('bridge.js') || BRIDGE; }
     PACKS.set(id, files);
     const kf = [...PACKS.keys()].filter(k => k !== 'core');
     for (let i = 0; i < kf.length - KF_KEEP; i++) PACKS.delete(kf[i]);
@@ -88,17 +88,25 @@ async function stale() {
   return new Response('locked', { status: 423 });
 }
 
+// 直接打开 /app/：有密钥就给应用首页；没有就回解锁壳
 async function appNav() {
   let key = null; try { key = await ensureKey(null); } catch (e) { /* 无密钥 */ }
   if (!key) return Response.redirect(new URL('?from=app', self.registration.scope).href, 302);
   try { const core = await getPack('core', null); return new Response(core.get('index.html'), { headers: HTMLH }); }
-  catch (e) { if (String(e && e.message) === 'wrong-key') await stale(); return Response.redirect(new URL('?from=app' + (String(e && e.message) === 'wrong-key' ? '&stale=1' : ''), self.registration.scope).href, 302); }
+  catch (e) {
+    if (String(e && e.message) === 'wrong-key') { await stale(); return Response.redirect(new URL('?from=app&stale=1', self.registration.scope).href, 302); }
+    // 密钥在、但密文下不来（离线且这台设备没缓存过）：给一句话说明，不再跳回壳（壳离线又会跳回来，会循环）
+    return new Response('<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><meta name="robots" content="noindex, nofollow"><title>工作笔记</title><body style="font:17px/1.7 system-ui;padding:12vh 8vw;color:#333"><p>内容还没有下载到这台设备。</p><p>请联网后刷新；已打开过的内容在联网时打开一次，之后断网也能看。</p>', { status: 503, headers: HTMLH });
+  }
 }
 
 async function appAsset(req, url, clientId) {
   let rel = ''; try { rel = decodeURIComponent(url.pathname.slice(APP.length)); } catch (e) { /* 路径编码异常 */ }
   if (rel === '' || rel === 'index.html') return req.mode === 'navigate' ? appNav() : new Response('no', { status: 404 });
-  if (rel === 'bridge.js') return fetch(new URL('bridge.js', self.registration.scope).href, { cache: 'no-cache' });
+  if (rel === 'bridge.js') {
+    if (BRIDGE) return new Response(BRIDGE, { headers: { 'Content-Type': 'application/javascript; charset=utf-8' } });
+    return fetch(new URL('bridge.js', self.registration.scope).href, { cache: 'no-cache' });
+  }
   let key = null; try { key = await ensureKey(clientId); } catch (e) { /* 拿不到密钥 */ }
   if (!key) return new Response('locked', { status: 423 });
   const vid = LIB.kfVid(rel);
@@ -112,12 +120,13 @@ async function appAsset(req, url, clientId) {
   }
 }
 
-// 解锁壳本身永远走网络（保证每次拿到最新的清单）；离线且本机记着密钥时直接进应用
+// 解锁壳本身永远走网络（保证每次拿到最新的清单）；离线但本机记着密钥时，直接跳到 /app/（从缓存里的密文解出应用）
+// 注意不能把应用首页直接放在壳的地址下：首页引用的是相对路径 data/…，只有在 /app/ 下才对得上
 async function shellNav(req) {
   try { return await fetch(req, { cache: 'no-cache' }); }
   catch (e) {
     let key = null; try { key = await ensureKey(null); } catch (e2) { /* 无密钥 */ }
-    if (key) { try { const core = await getPack('core', null); return new Response(core.get('index.html'), { headers: HTMLH }); } catch (e3) { /* 密文不在缓存 */ } }
+    if (key) return Response.redirect(new URL('app/', self.registration.scope).href, 302);
     throw e;
   }
 }

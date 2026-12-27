@@ -3,7 +3,8 @@
 //      ② 记住当前路由（刷新后回到原处）；③ 记录页面报错，方便排查；④ 提供 window.WN.lock() 手动锁定。
 (function () {
   'use strict';
-  const LIB = self.WN;
+  // 不依赖 lib.js：应用首页只注入了本文件
+  const unb64 = s => { const bin = atob(s); const u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return u.buffer; };
   window.__wnErrs = [];
   window.addEventListener('error', e => window.__wnErrs.push(String(e.message)));
 
@@ -26,7 +27,7 @@
     const c = navigator.serviceWorker.controller;
     if (!c) return;
     if (d.type === 'needKey') {
-      let raw = null; try { const o = readKey(); if (o) raw = LIB.unb64(o.k); } catch (err) { /* 密钥格式异常 */ }
+      let raw = null; try { const o = readKey(); if (o) raw = unb64(o.k); } catch (err) { /* 密钥格式异常 */ }
       try { c.postMessage({ type: 'key', reqId: d.reqId, key: raw }); } catch (err) { /* Service Worker 已重启 */ }
     }
     if (d.type === 'keyStale') {
