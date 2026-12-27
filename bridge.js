@@ -21,6 +21,16 @@
   function saveHash() { try { sessionStorage.setItem('wn.hash', location.hash || ''); } catch (e) { /* 存储不可用 */ } }
   window.addEventListener('hashchange', saveHash); saveHash();
 
+  // 讲义图 / 板书帧因网络抖动加载失败时，几秒后自动重试一次（每张只重试一次）
+  document.addEventListener('error', e => {
+    const t = e.target;
+    if (!t || t.tagName !== 'IMG' || t.dataset.wnRetry) return;
+    const s = t.getAttribute('src') || '';
+    if (!/^(img|data\/keyframes)\//.test(s)) return;
+    t.dataset.wnRetry = '1';
+    setTimeout(() => { t.src = s + (s.indexOf('?') >= 0 ? '&' : '?') + 'r=1'; }, 4000);
+  }, true);
+
   if (!('serviceWorker' in navigator)) return;
   navigator.serviceWorker.addEventListener('message', e => {
     const d = e.data || {};

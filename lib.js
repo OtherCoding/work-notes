@@ -64,15 +64,25 @@
   };
 
   // ---- 取密文：先查本地密文缓存（URL 带内容哈希，内容变了 URL 就变），没有再走网络 ----
+  // 跨境网络对几 MB 的包常会偶发失败：失败后间隔重试，最多 3 次，免得一页图因一次抖动全部变成坏图
   LIB.fetchCipher = async function (url) {
     const c = await caches.open(LIB.cipherCache);
     const hit = await c.match(url);
     if (hit) return hit.arrayBuffer();
-    const r = await fetch(url, { cache: 'no-cache' });
-    if (!r.ok) throw new Error('http-' + r.status);
-    const buf = await r.arrayBuffer();
-    try { await c.put(url, new Response(buf, { headers: { 'Content-Type': 'application/octet-stream' } })); } catch (e) { /* 隐私模式等场景缓存不可用时忽略 */ }
-    return buf;
+    let last = null;
+    for (let attempt = 0; attempt < 3; attempt++) {
+      try {
+        const r = await fetch(url, { cache: 'no-cache' });
+        if (!r.ok) throw new Error('http-' + r.status);
+        const buf = await r.arrayBuffer();
+        try { await c.put(url, new Response(buf, { headers: { 'Content-Type': 'application/octet-stream' } })); } catch (e) { /* 隐私模式等场景缓存不可用时忽略 */ }
+        return buf;
+      } catch (e) {
+        last = e;
+        if (attempt < 2) await new Promise(res => setTimeout(res, 800 * (attempt + 1)));
+      }
+    }
+    throw last;
   };
   LIB.loadManifest = async function () {
     const r = await fetch('manifest.json', { cache: 'no-cache' });

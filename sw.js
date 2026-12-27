@@ -2,7 +2,7 @@
 // 职责：把 /app/ 下的请求全部接住，从「解密后的内存文件表」里取内容返回；
 // 板书帧按视频目录懒加载（第一次用到才下载那一讲的密文并解密）。
 // 解密后的内容只放在内存里，从不写盘；写盘的只有密文缓存。
-importScripts('lib.js?v=my64te6e-11435e32eb');
+importScripts('lib.js?v=my68lkk3-24e94c1813');
 const LIB = self.WN;
 const SCOPE = new URL('.', self.registration.scope).pathname;   // 例如 /work-notes/
 const APP = SCOPE + 'app/';
