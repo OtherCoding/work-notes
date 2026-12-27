@@ -38,10 +38,9 @@
       const timer = setTimeout(() => { ch.port1.close(); rej(new Error('timeout')); }, 90000);
     });
   }
-  // 等 Service Worker 就位。若正好赶上新版在安装/等待，等它激活后再交密钥，避免交给马上要退场的旧版。
+  // 等 Service Worker 就位。register() 自己会检查更新；若正好赶上新版在安装/等待，等它激活后再交密钥，避免交给马上要退场的旧版。
   async function ensureWorker() {
     const reg = await navigator.serviceWorker.register('sw.js', { scope: './' });
-    try { await reg.update(); } catch (e) { /* 离线等情况忽略 */ }
     const t0 = Date.now();
     while ((reg.installing || reg.waiting || !reg.active) && Date.now() - t0 < 15000) await new Promise(r => setTimeout(r, 100));
     await navigator.serviceWorker.ready;

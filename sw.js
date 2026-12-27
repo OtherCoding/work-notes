@@ -2,7 +2,7 @@
 // 职责：把 /app/ 下的请求全部接住，从「解密后的内存文件表」里取内容返回；
 // 板书帧按视频目录懒加载（第一次用到才下载那一讲的密文并解密）。
 // 解密后的内容只放在内存里，从不写盘；写盘的只有密文缓存。
-importScripts('lib.js?v=my62q18c-11435e32eb');
+importScripts('lib.js?v=my64te6e-11435e32eb');
 const LIB = self.WN;
 const SCOPE = new URL('.', self.registration.scope).pathname;   // 例如 /work-notes/
 const APP = SCOPE + 'app/';
@@ -89,12 +89,16 @@ async function stale() {
 }
 
 // 直接打开 /app/：有密钥就给应用首页；没有就回解锁壳
+// 回壳时不能用在 Service Worker 里做 302：请求里带不上地址栏的 #路由，解锁后就回不到原来那一页。
+// 这里给一个几行的小页面，让浏览器自己把 location.hash 写进 ?to= 再跳（与未安装 Service Worker 时的 app/index.html 一样）
+const SCOPE_URL = self.registration.scope;
+const bounce = extra => new Response('<!doctype html><meta charset="utf-8"><meta name="robots" content="noindex, nofollow"><title>工作笔记</title><script>location.replace(' + JSON.stringify(SCOPE_URL) + ' + "?' + extra + 'to=" + encodeURIComponent(location.hash || ""))</script>', { headers: HTMLH });
 async function appNav() {
   let key = null; try { key = await ensureKey(null); } catch (e) { /* 无密钥 */ }
-  if (!key) return Response.redirect(new URL('?from=app', self.registration.scope).href, 302);
+  if (!key) return bounce('');
   try { const core = await getPack('core', null); return new Response(core.get('index.html'), { headers: HTMLH }); }
   catch (e) {
-    if (String(e && e.message) === 'wrong-key') { await stale(); return Response.redirect(new URL('?from=app&stale=1', self.registration.scope).href, 302); }
+    if (String(e && e.message) === 'wrong-key') { await stale(); return bounce('stale=1&'); }
     // 密钥在、但密文下不来（离线且这台设备没缓存过）：给一句话说明，不再跳回壳（壳离线又会跳回来，会循环）
     return new Response('<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><meta name="robots" content="noindex, nofollow"><title>工作笔记</title><body style="font:17px/1.7 system-ui;padding:12vh 8vw;color:#333"><p>内容还没有下载到这台设备。</p><p>请联网后刷新；已打开过的内容在联网时打开一次，之后断网也能看。</p>', { status: 503, headers: HTMLH });
   }
