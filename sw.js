@@ -2,7 +2,7 @@
 // 职责：把 /app/ 下的请求全部接住，从「解密后的内存文件表」里取内容返回；
 // 板书帧按视频目录懒加载（第一次用到才下载那一讲的密文并解密）。
 // 解密后的内容只放在内存里，从不写盘；写盘的只有密文缓存。
-importScripts('lib.js?v=my62ayqy-5a6c48d876');
+importScripts('lib.js?v=my62q18c-11435e32eb');
 const LIB = self.WN;
 const SCOPE = new URL('.', self.registration.scope).pathname;   // 例如 /work-notes/
 const APP = SCOPE + 'app/';
@@ -74,7 +74,7 @@ async function getPack(id, clientId) {
     catch (e) { if (String(e && e.message) === 'wrong-key') { KEY = null; await LIB.idbDel('key').catch(() => {}); } throw e; }
     if (id === 'core') { await patchCore(files); BRIDGE = files.get('bridge.js') || BRIDGE; }
     PACKS.set(id, files);
-    const kf = [...PACKS.keys()].filter(k => k !== 'core');
+    const kf = [...PACKS.keys()].filter(k => k.startsWith('kf:'));   // 只淘汰板书帧包；核心包、讲义图包常驻
     for (let i = 0; i < kf.length - KF_KEEP; i++) PACKS.delete(kf[i]);
     return files;
   })();
@@ -111,7 +111,7 @@ async function appAsset(req, url, clientId) {
   if (!key) return new Response('locked', { status: 423 });
   const vid = LIB.kfVid(rel);
   try {
-    const files = await getPack(vid ? 'kf:' + vid : 'core', clientId);
+    const files = await getPack(vid ? 'kf:' + vid : rel.startsWith('img/') ? 'img' : 'core', clientId);
     const f = files.get(rel); if (!f) return new Response('not found', { status: 404 });
     return new Response(f, { headers: { 'Content-Type': f.type || 'application/octet-stream' } });
   } catch (e) {
