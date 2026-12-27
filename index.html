@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<title>工作笔记</title>
+<link rel="icon" href="data:,">
+<style>
+  html, body { height: 100%; margin: 0; }
+  body { display: flex; align-items: center; justify-content: center; background: #f4f4f2; color: #2b2b2b;
+         font: 15px/1.6 -apple-system, "PingFang SC", "Microsoft YaHei", system-ui, sans-serif; }
+  main { width: min(360px, 88vw); background: #fff; border: 1px solid #e3e3e0; border-radius: 8px; padding: 28px 28px 22px; box-shadow: 0 1px 2px rgba(0,0,0,.04); }
+  h1 { font-size: 18px; margin: 0 0 4px; font-weight: 600; }
+  .sub { margin: 0 0 18px; color: #777; font-size: 13px; }
+  input[type=password] { width: 100%; box-sizing: border-box; font: inherit; padding: 8px 10px; border: 1px solid #ccc; border-radius: 6px; }
+  input[type=password]:focus { outline: 2px solid #9a9a9a; outline-offset: -1px; }
+  label.chk { display: flex; gap: 6px; align-items: center; font-size: 13px; color: #555; margin: 12px 0 16px; }
+  button { width: 100%; font: inherit; padding: 8px 0; border: 0; border-radius: 6px; background: #3b3b3b; color: #fff; cursor: pointer; }
+  button:disabled { opacity: .6; cursor: default; }
+  .msg { min-height: 20px; margin: 12px 0 0; font-size: 13px; color: #a33; }
+</style>
+</head>
+<body>
+<main>
+  <h1>工作笔记</h1>
+  <p class="sub">已加密 · 输入口令继续</p>
+  <form id="f" autocomplete="off">
+    <input id="pw" type="password" placeholder="口令" autocomplete="off" spellcheck="false" autocapitalize="off" required>
+    <label class="chk"><input type="checkbox" id="rem" checked>在此浏览器保持解锁 30 天</label>
+    <button type="submit" id="go">解锁</button>
+  </form>
+  <p id="msg" class="msg" role="status"></p>
+</main>
+<script src="lib.js?v=my61rzqx-e321d29a23"></script>
+<script src="shell.js?v=my61rzqx-e321d29a23"></script>
+</body>
+</html>

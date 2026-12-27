@@ -1,0 +1,8 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="robots" content="noindex, nofollow">
+<title>工作笔记</title>
+<script>
+  // 还没解锁就直接打开了 /app/…：回到解锁壳，解锁后回到原来的位置
+  (function () { location.replace('../?to=' + encodeURIComponent(location.hash || '')); })();
+</script>
